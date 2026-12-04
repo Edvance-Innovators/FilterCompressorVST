@@ -1,1 +1,40 @@
+name: Build and Validate Windows VST3
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-vst3:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build VST3 (Release)
+        run: cmake --build build --config Release --target FilterCompressorVST_VST3
+
+      - name: Download pluginval (Automated VST3 Tester)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com" -OutFile "pluginval.zip"
+          Expand-Archive -Path "pluginval.zip" -DestinationPath "pluginval"
+
+      - name: Run Automated DAW Compatibility Tests
+        shell: pwsh
+        run: |
+          $vstPath = Get-ChildItem -Path "build" -Filter "*.vst3" -Recurse | Select-Object -First 1
+          ./pluginval/pluginval.exe --strictness-level 3 --validate $vstPath.FullName
+
+      - name: Upload Compiled VST3 Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FilterCompressor-Windows-VST3
+          path: build/FilterCompressorVST_artefacts/Release/VST3/
 
